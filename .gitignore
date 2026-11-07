@@ -1,0 +1,23 @@
+# macOS
+.DS_Store
+**/.DS_Store
+.AppleDouble
+.LSOverride
+
+# 构建产物（由 build.sh 生成，不入库）
+build/
+*.app/
+*.app.zip
+*.zip
+*.art
+*.log
+
+# Xcode / SwiftPM 可能的本地文件
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+.swiftpm/
+DerivedData/
+
+# 调试与中间预览图（保留正式预览：menubar / menubar_long / playing / panel_glass / idle / paused / menubar_actual）
+Preview/font_options.png
+Preview/menubar_preview.png
