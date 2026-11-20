@@ -45,6 +45,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var workspaceObservers: [Any] = []
     private var isClosing = false
 
+    /// 「打开后短暂屏蔽自动关闭」的截止时间。
+    /// 同一次点击会先产生 mousedown（全局监听）再产生 mouseUp（打开面板），
+    /// 若 mousedown 的关闭请求晚到，就会把刚打开的面板立刻收走。
+    private var closeGuardUntil: Date = .distantPast
+
     var showPanelOnLaunch = false
 
     private let panelWidth: CGFloat = 336
@@ -79,14 +84,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { @MainActor in self?.updateStatusBar() }
         }
 
-        NotificationCenter.default.addObserver(
-            forName: NSApplication.didResignActiveNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor in self?.closePopover() }
-        }
-
+        // 不用 didResignActive 关闭面板：打开面板时 NSApp.activate 会让前后台来回切换，
+        // 部分 App 还会抢回焦点，实测会出现「展开 1.6 秒后自己关掉」。
+        // 点到别处由 global / local 点击监听负责，Esc 由按键监听负责，足够覆盖。
         syncWithMusic()
 
         // 调试：自动展开面板，便于用 screencapture 验证真实材质
@@ -136,7 +136,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             updateStatusBar()
         } else {
             if statusController != nil {
-                closePopover()
+                closePopover(reason: "musicQuit")
                 statusController = nil        // deinit 会移除 NSStatusItem
                 Diagnostics.log("Music quit -> status bar hidden")
             }
@@ -226,30 +226,61 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func togglePopover() {
-        Diagnostics.log("togglePopover called, shown=\(popover.isShown)")
+        let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "?"
+        Diagnostics.log("togglePopover shown=\(popover.isShown) closing=\(isClosing) front=\(front)")
+
+        // 退出动画期间，isClosing 会让所有关闭请求静默返回，用户这一下点击就「没反应」。
+        // 先把动画取消掉，再按本次点击的真实意图处理。
+        if isClosing { cancelCloseAnimation() }
+
         if popover.isShown {
-            closePopover()
+            closePopover(reason: "toggle")
             return
         }
-        guard let button = statusController?.anchorButton else { return }
+        guard let button = statusController?.anchorButton else {
+            Diagnostics.log("togglePopover aborted: no status button")
+            return
+        }
 
         isClosing = false
         panelState.isClosing = false
+        closeGuardUntil = Date().addingTimeInterval(0.55)
         model.refreshNow()
-        NSApp.activate(ignoringOtherApps: true)
+        // 已经处于激活态就别再重复 activate，避免前后台来回切换触发 didResignActive
+        if !NSApp.isActive { NSApp.activate(ignoringOtherApps: true) }
         applyContentSize()
         let anchor = statusController?.mainButtonFrame ?? button.bounds
         popover.show(relativeTo: anchor, of: button, preferredEdge: .minY)
-
-        // NSPopover 默认带不透明窗口背景，会挡住后面的页面。
-        // 清掉它，让 SwiftUI 的 .clear 玻璃 / 系统材质透出下层窗口内容。
-        if let window = popover.contentViewController?.view.window {
-            window.isOpaque = false
-            window.backgroundColor = NSColor.clear
-            window.hasShadow = true
-        }
-        popover.contentViewController?.view.window?.makeKey()
+        configurePopoverWindow()
         updateStatusBar()
+        Diagnostics.log("popover shown window=\(popover.contentViewController?.view.window != nil)")
+    }
+
+    /// NSPopover 自带不透明白色窗口，必须清掉才能透出液态玻璃。
+    /// makeKey 在下一个 runloop 再兜一次，避免某些 App 抢回激活后键盘事件（Esc）收不到。
+    private func configurePopoverWindow() {
+        guard let window = popover.contentViewController?.view.window else {
+            Diagnostics.log("popover window missing after show")
+            return
+        }
+        window.isOpaque = false
+        window.backgroundColor = NSColor.clear
+        window.hasShadow = true
+        window.alphaValue = 1
+        window.makeKey()
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.popover.isShown, !self.isClosing else { return }
+                self.popover.contentViewController?.view.window?.makeKey()
+            }
+        }
+    }
+
+    private func cancelCloseAnimation() {
+        Diagnostics.log("cancel close animation")
+        isClosing = false
+        panelState.isClosing = false
+        popover.contentViewController?.view.window?.alphaValue = 1
     }
 
     private func applyContentSize() {
@@ -268,11 +299,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: - 关闭动画
 
-    private func closePopover() {
+    private func closePopover(reason: String = "unknown") {
         // --showpanel 是调试/截图模式，保持面板常显
         guard !showPanelOnLaunch else { return }
-        guard popover.isShown, !isClosing else { return }
-        Diagnostics.log("closePopover called")
+        guard popover.isShown, !isClosing else {
+            Diagnostics.log("close skipped reason=\(reason) shown=\(popover.isShown) closing=\(isClosing)")
+            return
+        }
+        // 打开瞬间迟到的全局 mousedown 属于同一次点击的余波，忽略掉，
+        // 否则某些前台 App 下会表现为「点一下闪一下就没了」。
+        if reason == "global", Date() < closeGuardUntil {
+            Diagnostics.log("close ignored (guard) reason=\(reason)")
+            return
+        }
+        Diagnostics.log("closePopover reason=\(reason)")
 
         guard panelState.closeAnimation else {
             popover.performClose(nil)
@@ -308,11 +348,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: - 外部点击 / Esc 关闭
 
+    /// 鼠标是否落在自己的状态栏按钮上。
+    /// 菜单栏窗口由系统统一管理，MusicBar 非激活时这些点击会以 global 事件出现，
+    /// 不能当成「点击外部」抢在 statusItem action 之前把面板关掉。
+    private func isClickOnStatusBar() -> Bool {
+        guard let button = statusController?.anchorButton,
+              let window = button.window else { return false }
+        let rect = window.convertToScreen(button.convert(button.bounds, to: nil))
+        return rect.insetBy(dx: -4, dy: -10).contains(NSEvent.mouseLocation)
+    }
+
     private func setupEventMonitors() {
+        // 同步派发：异步 Task 可能排在 mouseUp（打开面板）之后才执行，把面板立刻关掉。
         globalClickMonitor = NSEvent.addGlobalMonitorForEvents(
             matching: [.leftMouseDown, .rightMouseDown]
         ) { [weak self] _ in
-            Task { @MainActor in self?.closePopover() }
+            let work = {
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    if self.isClickOnStatusBar() {
+                        Diagnostics.log("global click on own status bar -> ignored")
+                        return
+                    }
+                    self.closePopover(reason: "global")
+                }
+            }
+            if Thread.isMainThread { work() }
+            else { DispatchQueue.main.async { work() } }
         }
 
         localClickMonitor = NSEvent.addLocalMonitorForEvents(
@@ -320,17 +382,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ) { [weak self] event in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                let screenHeight = NSScreen.main?.frame.height ?? 900
-                if NSEvent.mouseLocation.y > screenHeight - 34 { return }
-                if let window = event.window, window === self.popover.contentViewController?.view.window { return }
-                self.closePopover()
+                // 菜单栏区域（含副屏）的点击不算「点击外部」
+                let mouse = NSEvent.mouseLocation
+                let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main
+                if mouse.y > (screen?.frame.maxY ?? 900) - 34 { return }
+                if let window = event.window,
+                   window === self.popover.contentViewController?.view.window { return }
+                self.closePopover(reason: "local")
             }
             return event
         }
 
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { [weak self] event in
             if event.keyCode == 53 {
-                MainActor.assumeIsolated { self?.closePopover() }
+                MainActor.assumeIsolated { self?.closePopover(reason: "esc") }
                 return nil
             }
             return event
