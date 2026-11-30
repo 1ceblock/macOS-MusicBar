@@ -83,10 +83,10 @@ enum Scripts {
         if source == next { return "next" }
         if source == previous { return "previous" }
         if source == play { return "play" }
-        if source.hasPrefix("tell application \"Music\" to set player position") { return "seek" }
-        if source.hasPrefix("tell application \"Music\" to set sound volume") { return "volume" }
-        if source.hasPrefix("tell application \"Music\" to set shuffle") { return "shuffle" }
-        if source.hasPrefix("tell application \"Music\" to set song repeat") { return "repeat" }
+        if source.contains("set player position") { return "seek" }
+        if source.contains("set sound volume") { return "volume" }
+        if source.contains("set shuffle") { return "shuffle" }
+        if source.contains("set song repeat") { return "repeat" }
         if source.contains("favorited of current track") { return "love" }
         return "command"
     }
@@ -194,18 +194,17 @@ enum Scripts {
         """
     }
 
+    /// 关键：Music 未运行时绝不 activate / play。
+    /// 之前的 else 分支会把刚退出的 Music 重新拉起来，用户要连关很多次。
     static let playPause = """
-    if application "Music" is running then
-        tell application "Music" to playpause
-    else
-        tell application "Music"
-            activate
-            play
-        end tell
-    end if
+    if application "Music" is not running then return "OFF"
+    tell application "Music" to playpause
     """
 
-    static let play = "tell application \"Music\"\n play\nend tell"
+    static let play = """
+    if application "Music" is not running then return "OFF"
+    tell application "Music" to play
+    """
 
     /// 未运行时不强行拉起「音乐」，但也不静默失败（脚本仍会执行，便于触发系统授权）。
     static let next = """
@@ -220,24 +219,26 @@ enum Scripts {
     tell application "Music" to previous track
     """
 
+    private static let guardLine = "if application \"Music\" is not running then return \"OFF\"\n"
+
     static func seek(to seconds: Double) -> String {
-        "tell application \"Music\" to set player position to \(String(format: "%.2f", seconds))"
+        guardLine + "tell application \"Music\" to set player position to \(String(format: "%.2f", seconds))"
     }
 
     static func volume(_ value: Int) -> String {
-        "tell application \"Music\" to set sound volume to \(max(0, min(100, value)))"
+        guardLine + "tell application \"Music\" to set sound volume to \(max(0, min(100, value)))"
     }
 
     static func shuffle(_ on: Bool) -> String {
-        "tell application \"Music\" to set shuffle enabled to \(on ? "true" : "false")"
+        guardLine + "tell application \"Music\" to set shuffle enabled to \(on ? "true" : "false")"
     }
 
     static func repeatMode(_ mode: String) -> String {
-        "tell application \"Music\" to set song repeat to \(mode)"
+        guardLine + "tell application \"Music\" to set song repeat to \(mode)"
     }
 
     static func loved(_ on: Bool) -> String {
-        """
+        guardLine + """
         tell application "Music"
             try
                 set favorited of current track to \(on ? "true" : "false")

@@ -132,9 +132,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Diagnostics.log("sync with Music: running=\(running)")
 
         if running || showPanelOnLaunch {
+            model.resume()
             if statusController == nil { setupStatusItem() }
             updateStatusBar()
         } else {
+            // 停掉轮询：Music 已退出时不再发任何 AppleScript，杜绝被脚本重新拉起
+            model.stop()
             if statusController != nil {
                 closePopover(reason: "musicQuit")
                 statusController = nil        // deinit 会移除 NSStatusItem

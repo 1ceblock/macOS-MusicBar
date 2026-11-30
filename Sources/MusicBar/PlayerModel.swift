@@ -74,6 +74,7 @@ final class PlayerModel: ObservableObject {
     // MARK: 生命周期
 
     func start() {
+        guard timer == nil else { return }
         try? FileManager.default.createDirectory(at: cacheDirectory, withIntermediateDirectories: true)
         refresh()
         let timer = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in
@@ -89,6 +90,9 @@ final class PlayerModel: ObservableObject {
         timer = nil
     }
 
+    /// Music 重新打开时恢复轮询（start 内部会防止重复创建 timer）
+    func resume() { start() }
+
     /// 强制刷新（弹出面板时调用）。同时清掉封面的退避，让打开面板立刻重试一次。
     func refreshNow() {
         inFlight = false
@@ -103,6 +107,12 @@ final class PlayerModel: ObservableObject {
 
     func refresh() {
         guard !inFlight else { return }
+        // Music 退出后绝不执行任何 AppleScript：部分 AppleScript 会为发送事件而把目标 App 拉起。
+        // 直接用进程检查结果清零界面，比「发脚本问它是否还在」更安全。
+        guard HotKeyManager.musicIsRunning else {
+            if now.isRunning || artwork != nil { apply("OFF") }
+            return
+        }
         inFlight = true
         bridge.fetchState { [weak self] value, code in
             guard let self else { return }
@@ -256,6 +266,7 @@ final class PlayerModel: ObservableObject {
     // MARK: 控制
 
     func togglePlayPause() {
+        guard HotKeyManager.musicIsRunning else { return }
         Diagnostics.log("action playPause")
         now.state = now.state.isPlaying ? .paused : .playing
         lastUpdate = Date()
@@ -265,12 +276,14 @@ final class PlayerModel: ObservableObject {
     }
 
     func next() {
+        guard HotKeyManager.musicIsRunning else { return }
         Diagnostics.log("action next")
         bridge.send(Scripts.next)
         refreshAfterTrackChange()
     }
 
     func previous() {
+        guard HotKeyManager.musicIsRunning else { return }
         Diagnostics.log("action previous")
         bridge.send(Scripts.previous)
         refreshAfterTrackChange()
@@ -287,6 +300,7 @@ final class PlayerModel: ObservableObject {
     }
 
     func seek(toFraction fraction: Double) {
+        guard HotKeyManager.musicIsRunning else { return }
         guard now.duration > 0 else { return }
         let target = min(max(0, fraction), 1) * now.duration
         now.position = target
@@ -296,12 +310,14 @@ final class PlayerModel: ObservableObject {
     }
 
     func toggleShuffle() {
+        guard HotKeyManager.musicIsRunning else { return }
         now.shuffle.toggle()
         bridge.send(Scripts.shuffle(now.shuffle))
         scheduleRefresh(after: 0.3)
     }
 
     func cycleRepeat() {
+        guard HotKeyManager.musicIsRunning else { return }
         switch now.repeatMode {
         case .off: now.repeatMode = .all
         case .all: now.repeatMode = .one
@@ -312,6 +328,7 @@ final class PlayerModel: ObservableObject {
     }
 
     func toggleLove() {
+        guard HotKeyManager.musicIsRunning else { return }
         guard now.hasTrack else { return }
         now.loved.toggle()
         bridge.send(Scripts.loved(now.loved))
@@ -319,6 +336,7 @@ final class PlayerModel: ObservableObject {
     }
 
     func setVolume(_ value: Int) {
+        guard HotKeyManager.musicIsRunning else { return }
         let clamped = min(100, max(0, value))
         now.volume = clamped
         bridge.send(Scripts.volume(clamped))
