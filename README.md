@@ -8,6 +8,10 @@
 
 纯 Swift + SwiftUI / AppKit，零第三方依赖，通过 AppleScript 与「音乐」App 通信。
 
+## 下载
+
+最新版本 **v1.0.1**（Apple Silicon / macOS 14+）：[下载 MusicBar.app.zip](https://github.com/1ceblock/macOS-MusicBar/releases/download/v1.0.1/MusicBar.app.zip)。历史版本见 [Releases](https://github.com/1ceblock/macOS-MusicBar/releases)。
+
 ## 功能
 
 **菜单栏控制条** —— `♪ 歌名 ⏮ ⏸ ⏭` 一整条紧凑显示，宽度随歌名长度动态调节，长名自动截断。上一首 / 播放暂停 / 下一首直接可点，不用先展开面板；点左侧歌名区域打开完整面板，右键打开快捷菜单。
@@ -80,6 +84,11 @@ open build/MusicBar.app
 - 部分网络流媒体曲目没有 artwork 对象，AppleScript 会报 `-1728`，此时显示渐变占位图，属正常行为。
 - 控制条宽度随歌名动态变化，切歌时整条会伸缩。这是「不留空白、动态调节」的取舍。
 - 若 MusicBar 进程完全没运行，macOS 无法因「音乐」启动而把它拉起，所以「打开 Music 自动出现」以登录自启为前提。
+
+## 版本记录
+
+- **v1.0.1**：修复二级面板在部分 App 中无法展开；退出 Apple Music 时不再被意外重新打开；新增「在菜单栏显示音符图标」开关；状态栏元素按真实菜单栏重新垂直居中；预览截图去除元数据。
+- **v1.0.0**：首个版本，菜单栏切歌 / 播放暂停、播放器面板、全局快捷键与跟随 Music 生命周期。
 
 ## 目录结构
 
