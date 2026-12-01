@@ -44,11 +44,12 @@ final class StatusBarController: NSObject {
     private static let noteGap: CGFloat = 3
     /// 由真实菜单栏截屏像素测量标定：让音符与文字视觉中心重合（flipped 坐标系，负=上移）
     private static let noteVerticalOffset: CGFloat = -2.25
-    /// 三个播放按钮的 SF Symbol 与音符形状不同，单独标定（实测偏低 3pt）
-    private static let controlVerticalOffset: CGFloat = -3.0
-    /// 整条控制条在菜单栏可视区（22pt）内垂直居中。
-    /// 真实截屏测量：元素中心在 24px@2x，菜单栏中心在 22px@2x，故整体上移 1pt。
-    private static let verticalCenterOffset: CGFloat = -1.0
+    /// 三个播放按钮的 SF Symbol 与文字形状不同，单独标定。
+    private static let controlVerticalOffset: CGFloat = -2.0
+    /// 整条控制条在菜单栏内垂直居中。
+    /// 真实截屏测量（2x）：菜单栏高 60px、中心 30px；系统菜单文字中心 30px，
+    /// 原歌名中心 24.5px、图标中心 22px，故整体下移 2.75pt，图标再补 1pt。
+    private static let verticalCenterOffset: CGFloat = 1.75
 
     private static let maxTextWidth: CGFloat = 150
     /// 歌名与控制键之间的间距（原来这里是一根竖线 + 左右各 5pt，现取消竖线并收紧）
