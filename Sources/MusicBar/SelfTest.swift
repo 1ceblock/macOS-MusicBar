@@ -74,6 +74,21 @@ enum SelfTest {
         ok = ok && afterResize
         print("hit region follows dynamic layout \(afterResize ? "OK" : "FAIL")")
 
+        // 隐藏音符：整条变窄（少 17pt），歌名从 x=0 起，控制键仍紧凑对齐且可点
+        controller.update(now: short, showTitle: true, showArtist: false,
+                          showControls: true, panelShown: false, showNote: false)
+        let noNoteLength = controller.statusItemLength
+        let noNoteCompact = controller.layoutIsCompact
+        let noNoteAligned = controller.rowsAligned
+        hits.removeAll()
+        controller.simulateClick(atLocalX: controller.probeRegions[3].1)
+        let noNoteClickOK = hits.first == "next"
+        let noNoteOK = noNoteLength < shortLength - 10 && noNoteCompact && noNoteAligned && noNoteClickOK
+        ok = ok && noNoteOK
+        print("note hidden: width \(Int(shortLength)) -> \(Int(noNoteLength)) "
+              + "compact \(noNoteCompact ? "OK" : "FAIL") aligned \(noNoteAligned ? "OK" : "FAIL") "
+              + "click \(noNoteClickOK ? "OK" : "FAIL") \(noNoteOK ? "OK" : "FAIL")")
+
         // 全局热键：组合定义、注册 / 注销必须可逆，且退出时全部释放
         let hotKeys = HotKeyManager.shared
         let combosOK = hotKeys.comboSummary == ["⌥⌘←#1", "⌥⌘→#2", "⌥⌘P#3"]

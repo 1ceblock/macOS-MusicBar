@@ -46,6 +46,9 @@ final class StatusBarController: NSObject {
     private static let noteVerticalOffset: CGFloat = -2.25
     /// 三个播放按钮的 SF Symbol 与音符形状不同，单独标定（实测偏低 3pt）
     private static let controlVerticalOffset: CGFloat = -3.0
+    /// 整条控制条在菜单栏可视区（22pt）内垂直居中。
+    /// 真实截屏测量：元素中心在 24px@2x，菜单栏中心在 22px@2x，故整体上移 1pt。
+    private static let verticalCenterOffset: CGFloat = -1.0
 
     private static let maxTextWidth: CGFloat = 150
     /// 歌名与控制键之间的间距（原来这里是一根竖线 + 左右各 5pt，现取消竖线并收紧）
@@ -68,6 +71,9 @@ final class StatusBarController: NSObject {
     /// 跟随系统的菜单栏字体（macOS 上是 13pt .AppleSystemUIFont）
     private var titleFont: NSFont = NSFont.menuBarFont(ofSize: 0)
     private var showsControls = true
+    private var showsNote = true
+    private var noteWidth: CGFloat = 0
+    private var noteGap: CGFloat = 0
     private var lastSignature = ""
 
     // 动态尺寸：每次歌名变化时重新计算
@@ -153,7 +159,8 @@ final class StatusBarController: NSObject {
                 showTitle: Bool,
                 showArtist: Bool,
                 showControls: Bool,
-                panelShown: Bool) {
+                panelShown: Bool,
+                showNote: Bool = true) {
 
         var fullTitle = ""
         if showTitle, now.hasTrack {
@@ -170,7 +177,8 @@ final class StatusBarController: NSObject {
             showArtist ? "A" : "a",
             now.state.isPlaying ? "P" : "p",
             showControls ? "C" : "c",
-            panelShown ? "S" : "s"
+            panelShown ? "S" : "s",
+            showNote ? "N" : "n"
         ].joined(separator: "|")
         guard signature != lastSignature else { return }
         lastSignature = signature
@@ -198,7 +206,10 @@ final class StatusBarController: NSObject {
         // 既不会被 NSTextField 裁字，也不需要额外留白。
         let needed = ceil(titleView.fittingSize.width) + 1
         textWidth = min(max(1, needed), Self.maxTextWidth)
-        mainWidth = Self.noteWidth + Self.noteGap + textWidth
+        showsNote = showNote
+        noteWidth = showNote ? Self.noteWidth : 0
+        noteGap = showNote ? Self.noteGap : 0
+        mainWidth = noteWidth + noteGap + textWidth
         controlStart = mainWidth + Self.controlGap
         totalWidth = controlStart + Self.controlStep * 3 + Self.trailingPadding
 
@@ -211,14 +222,15 @@ final class StatusBarController: NSObject {
 
     private func layoutViews() {
         let height = button.bounds.height > 4 ? button.bounds.height : Self.barHeight
-        let iconY = (height - Self.barHeight) / 2
+        let iconY = (height - Self.barHeight) / 2 + Self.verticalCenterOffset
 
         mainHighlight.frame = NSRect(x: 0, y: 0, width: mainWidth, height: height)
 
         // 所有元素共用同一行框；音符另加已标定的垂直补偿
+        noteView.isHidden = !showsNote
         noteView.frame = NSRect(x: 0, y: iconY + Self.noteVerticalOffset,
-                                width: Self.noteWidth, height: Self.barHeight)
-        titleView.frame = NSRect(x: Self.noteWidth + Self.noteGap, y: iconY,
+                                width: noteWidth, height: Self.barHeight)
+        titleView.frame = NSRect(x: noteWidth + noteGap, y: iconY,
                                  width: textWidth, height: Self.barHeight)
 
         for view in [previousView, playView, nextView] { view.isHidden = !showsControls }
@@ -285,7 +297,7 @@ final class StatusBarController: NSObject {
         Diagnostics.log("statusbar click \(region.rawValue)")
         switch region {
         case .main:
-            flash(noteView)
+            flash(showsNote ? noteView : titleView)
             onTogglePanel?()
         case .previous:
             flash(previousView)
@@ -329,7 +341,7 @@ final class StatusBarController: NSObject {
             playView.frame.minX - previousView.frame.maxX,
             nextView.frame.minX - playView.frame.maxX
         ]
-        let expected = [Self.noteGap, Self.controlGap,
+        let expected = [noteGap, Self.controlGap,
                         Self.controlStep - Self.controlWidth, Self.controlStep - Self.controlWidth]
         return abs(noteView.frame.minX) < 0.5
             && zip(gaps, expected).allSatisfy { abs($0 - $1) < 0.5 }
@@ -339,12 +351,12 @@ final class StatusBarController: NSObject {
     /// 扣除各自标定过的垂直补偿后，所有元素共用同一水平中心线
     var rowsAligned: Bool {
         let base = titleView.frame.midY
-        let corrected = [
-            noteView.frame.midY - Self.noteVerticalOffset,
+        var corrected: [CGFloat] = [
             previousView.frame.midY - Self.controlVerticalOffset,
             playView.frame.midY - Self.controlVerticalOffset,
             nextView.frame.midY - Self.controlVerticalOffset
         ]
+        if showsNote { corrected.insert(noteView.frame.midY - Self.noteVerticalOffset, at: 0) }
         return corrected.allSatisfy { abs($0 - base) < 0.5 }
     }
 

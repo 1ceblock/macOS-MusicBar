@@ -23,6 +23,7 @@ final class PanelState: ObservableObject {
     @Published var hoveredControl: String?
 
     @Published var showMenuBarTitle: Bool
+    @Published var showMenuBarNote: Bool
     @Published var showArtist: Bool
     @Published var showMenuBarControls: Bool
     @Published var closeAnimation: Bool
@@ -40,6 +41,7 @@ final class PanelState: ObservableObject {
     init() {
         let defaults = UserDefaults.standard
         showMenuBarTitle = defaults.object(forKey: "showMenuBarTitle") as? Bool ?? true
+        showMenuBarNote = defaults.object(forKey: "showMenuBarNote") as? Bool ?? true
         showArtist = defaults.object(forKey: "showArtist") as? Bool ?? false
         showMenuBarControls = defaults.object(forKey: "showMenuBarControls") as? Bool ?? true
         closeAnimation = defaults.object(forKey: "closeAnimation") as? Bool ?? true
@@ -70,6 +72,10 @@ final class PanelState: ObservableObject {
 
     var titleBinding: Binding<Bool> {
         Binding(get: { self.showMenuBarTitle }, set: { self.set(\.showMenuBarTitle, $0, key: "showMenuBarTitle") })
+    }
+
+    var noteBinding: Binding<Bool> {
+        Binding(get: { self.showMenuBarNote }, set: { self.set(\.showMenuBarNote, $0, key: "showMenuBarNote") })
     }
 
     var artistBinding: Binding<Bool> {

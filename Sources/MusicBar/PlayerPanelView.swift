@@ -277,6 +277,7 @@ struct PlayerPanelView: View {
             Spacer(minLength: 0)
 
             Menu {
+                Toggle("在菜单栏显示音符图标", isOn: state.noteBinding)
                 Toggle("在菜单栏显示歌名", isOn: state.titleBinding)
                 Toggle("在菜单栏显示歌手", isOn: state.artistBinding)
                     .disabled(!state.showMenuBarTitle)

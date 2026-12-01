@@ -179,7 +179,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             showTitle: panelState.showMenuBarTitle,
             showArtist: panelState.showArtist,
             showControls: panelState.showMenuBarControls,
-            panelShown: popover?.isShown ?? false
+            panelShown: popover?.isShown ?? false,
+            showNote: panelState.showMenuBarNote
         )
     }
 
