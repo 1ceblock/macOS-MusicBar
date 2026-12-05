@@ -135,6 +135,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func syncWithMusic() {
+        HotKeyManager.refreshMusicRunning()
         let running = HotKeyManager.musicIsRunning
         Diagnostics.log("sync with Music: running=\(running)")
 
@@ -157,16 +158,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func syncHotKeys() {
         let shouldEnable = HotKeyManager.musicIsRunning && panelState.hotKeysEnabled
+        let status: String
         if shouldEnable {
             HotKeyManager.shared.activate()
             let lines = HotKeyManager.shared.statusLines
-            panelState.hotKeyStatus = lines.isEmpty ? "无可用的快捷键" : lines.joined(separator: " · ")
+            status = lines.isEmpty ? "无可用的快捷键" : lines.joined(separator: " · ")
         } else {
             HotKeyManager.shared.deactivate()
-            panelState.hotKeyStatus = panelState.hotKeysEnabled
+            status = panelState.hotKeysEnabled
                 ? "Music 未运行，已停用"
                 : "已在设置中关闭"
         }
+        // @Published 即使赋相同值也会发 objectWillChange，而 stateSink 又会回到这里。
+        // 不加这道判断会形成主线程自激循环，持续触发 LaunchServices 查询并耗电。
+        if panelState.hotKeyStatus != status { panelState.hotKeyStatus = status }
     }
 
     // MARK: - 状态栏

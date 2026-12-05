@@ -143,10 +143,15 @@ final class HotKeyManager {
         }
     }
 
-    static var musicIsRunning: Bool {
-        NSWorkspace.shared.runningApplications.contains {
-            $0.bundleIdentifier == "com.apple.Music"
-        }
+    /// Music 运行状态由 AppDelegate 在启动与 workspace 通知时刷新。
+    /// 不能在这里实时遍历 runningApplications：读取每个 app 的 bundleIdentifier
+    /// 会触发 LaunchServices 同步 XPC，在高频调用下会持续占用主线程。
+    static private(set) var musicIsRunning = false
+
+    static func refreshMusicRunning() {
+        musicIsRunning = !NSRunningApplication
+            .runningApplications(withBundleIdentifier: "com.apple.Music")
+            .isEmpty
     }
 
     /// 供自检用：确认组合定义与签名正确
