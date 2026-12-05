@@ -77,6 +77,7 @@ open build/MusicBar.app
 - **AppleScript 桥**：编译后的脚本缓存在串行队列里执行，一次性取回播放状态与曲目信息；封面走 `raw data` / `data` 两种取法并带退避重试。
 - **液态玻璃**：除了 SwiftUI 的 `.glassEffect`，还必须把 `NSHostingController.view.layer` 与 `NSPopover` 窗口背景设为透明，否则系统自带的不透明白色窗口会完全盖住玻璃。
 - **生命周期**：`NSWorkspace` 的 didLaunch / didTerminate 通知驱动状态栏显隐与热键注册。
+- **低功耗**：轮询间隔随面板可见性和播放状态自适应（隐藏且暂停时 6 秒一次），并监听 Music 的播放通知做即时刷新；面板隐藏时不拉封面、不跑进度条定时器。
 
 ## 已知限制
 

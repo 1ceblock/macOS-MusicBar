@@ -35,6 +35,8 @@ final class PanelState: ObservableObject {
     /// 设置项操作失败时的提示
     @Published var notice = ""
 
+    /// 面板是否可见。隐藏时暂停进度条定时器与封面拉取，降低耗电。
+    @Published var panelVisible = false
     /// 面板正在播放退出动画
     @Published var isClosing = false
 

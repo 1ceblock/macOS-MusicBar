@@ -114,6 +114,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         HotKeyManager.shared.onPlayPause = { [weak self] in self?.model.togglePlayPause() }
     }
 
+    /// 面板显隐同步给模型与 SwiftUI：隐藏时停掉进度定时器与封面拉取。
+    private func setPanelVisible(_ visible: Bool) {
+        guard panelState.panelVisible != visible else { return }
+        panelState.panelVisible = visible
+        model.panelVisible = visible
+    }
+
     // MARK: - 随 Apple Music 自动显隐
 
     private func observeWorkspace() {
@@ -137,6 +144,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             updateStatusBar()
         } else {
             // 停掉轮询：Music 已退出时不再发任何 AppleScript，杜绝被脚本重新拉起
+            setPanelVisible(false)
             model.stop()
             if statusController != nil {
                 closePopover(reason: "musicQuit")
@@ -249,6 +257,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         isClosing = false
         panelState.isClosing = false
         closeGuardUntil = Date().addingTimeInterval(0.55)
+        setPanelVisible(true)
         model.refreshNow()
         // 已经处于激活态就别再重复 activate，避免前后台来回切换触发 didResignActive
         if !NSApp.isActive { NSApp.activate(ignoringOtherApps: true) }
@@ -319,6 +328,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Diagnostics.log("closePopover reason=\(reason)")
 
         guard panelState.closeAnimation else {
+            setPanelVisible(false)
             popover.performClose(nil)
             updateStatusBar()
             return
@@ -344,6 +354,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func finishClose(window: NSWindow?) {
         guard isClosing else { return }
         panelState.isClosing = false
+        setPanelVisible(false)
         popover.performClose(nil)
         window?.alphaValue = 1
         isClosing = false

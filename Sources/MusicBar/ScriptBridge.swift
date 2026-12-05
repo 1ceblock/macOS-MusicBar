@@ -8,7 +8,7 @@ final class ScriptBridge {
     /// 脚本中用作字段分隔符的 ASCII 字符（US, unit separator）
     static let separator = "\u{1F}"
 
-    private let queue = DispatchQueue(label: "com.musicbar.scriptbridge", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "com.musicbar.scriptbridge", qos: .utility)
     private var cache: [String: NSAppleScript] = [:]
 
     // MARK: - 对外接口

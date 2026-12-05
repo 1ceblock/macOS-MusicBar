@@ -56,6 +56,11 @@ final class PlayerModel: ObservableObject {
 
     private let bridge = ScriptBridge()
     private var timer: Timer?
+    /// 面板可见性由 AppDelegate 同步。隐藏时不拉封面、放慢轮询。
+    var panelVisible = false
+    /// 1 秒定时器只做时间判断，真正发 AppleScript 的间隔随状态自适应。
+    private var nextPollAt: Date = .distantPast
+    private var playerObservers: [Any] = []
     private var inFlight = false
     private var lastArtworkKey = ""
     private var artworkCache: [String: NSImage] = [:]
@@ -73,21 +78,46 @@ final class PlayerModel: ObservableObject {
 
     // MARK: 生命周期
 
+    /// 自适应刷新间隔：面板可见时跟手，隐藏时尽量少唤醒 Music。
+    private var pollInterval: TimeInterval {
+        if panelVisible { return now.state.isPlaying ? 1.0 : 2.0 }
+        return now.state.isPlaying ? 3.0 : 6.0
+    }
+
     func start() {
         guard timer == nil else { return }
         try? FileManager.default.createDirectory(at: cacheDirectory, withIntermediateDirectories: true)
         refresh()
         let timer = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.refresh() }
+            Task { @MainActor in
+                guard let self, Date() >= self.nextPollAt else { return }
+                self.nextPollAt = Date().addingTimeInterval(self.pollInterval)
+                self.refresh()
+            }
         }
-        timer.tolerance = 0.2
+        timer.tolerance = 0.3
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
+
+        // Music 切歌 / 播放状态变化时主动通知，避免只能靠轮询发现。
+        guard playerObservers.isEmpty else { return }
+        for name in ["com.apple.Music.playerInfo", "com.apple.iTunes.playerInfo"] {
+            let observer = DistributedNotificationCenter.default().addObserver(
+                forName: NSNotification.Name(name), object: nil, queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor in self?.scheduleRefresh(after: 0.15) }
+            }
+            playerObservers.append(observer)
+        }
     }
 
     func stop() {
         timer?.invalidate()
         timer = nil
+        for observer in playerObservers {
+            DistributedNotificationCenter.default().removeObserver(observer)
+        }
+        playerObservers.removeAll()
     }
 
     /// Music 重新打开时恢复轮询（start 内部会防止重复创建 timer）
@@ -101,6 +131,7 @@ final class PlayerModel: ObservableObject {
             artworkAttempts[lastArtworkKey] = 0     // 打开面板时重新给满重试机会
         }
         refresh()
+        nextPollAt = Date().addingTimeInterval(pollInterval)
     }
 
     // MARK: 轮询
@@ -195,10 +226,12 @@ final class PlayerModel: ObservableObject {
     /// 只要「当前曲目的封面还没显示」，就持续尝试；单次失败按退避重试，不会永久空白。
     private func requestArtwork(for key: String) {
         guard !key.isEmpty else { return }
+        // 封面只显示在面板里；面板没打开时拉取纯属浪费电量。
+        guard panelVisible else { return }
         guard !artworkInFlight.contains(key) else { return }        // 去重，不丢弃新 key
         if let next = artworkNextRetry[key], Date() < next { return } // 失败退避中
         guard lastArtworkKey == key, artwork == nil else { return }
-        guard (artworkAttempts[key] ?? 0) < 12 else { return }        // 单曲最多尝试 12 次
+        guard (artworkAttempts[key] ?? 0) < 4 else { return }         // 单曲最多尝试 4 次
 
         artworkInFlight.insert(key)
         let attempt = artworkAttempts[key] ?? 0
@@ -236,7 +269,8 @@ final class PlayerModel: ObservableObject {
             self.artworkNextRetry[key] = Date().addingTimeInterval(delay)
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
                 Task { @MainActor in
-                    guard let self, self.lastArtworkKey == key, self.artwork == nil else { return }
+                    guard let self, self.panelVisible, self.lastArtworkKey == key,
+                          self.artwork == nil else { return }
                     self.requestArtwork(for: key)
                 }
             }

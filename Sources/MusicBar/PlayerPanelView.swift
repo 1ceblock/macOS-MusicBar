@@ -156,30 +156,39 @@ struct PlayerPanelView: View {
     // MARK: - 进度
 
     private var scrubSection: some View {
-        TimelineView(.periodic(from: Date(), by: 0.5)) { context in
-            let fraction = state.dragScrub ?? model.progress(at: context.date)
-            let elapsed = fraction * model.now.duration
-
-            VStack(spacing: 3) {
-                ScrubBar(
-                    state: state,
-                    fraction: fraction,
-                    enabled: model.now.hasTrack && model.now.duration > 0
-                ) { target in
-                    model.seek(toFraction: target)
+        Group {
+            if state.panelVisible {
+                TimelineView(.periodic(from: Date(), by: 1.0)) { context in
+                    scrubContent(fraction: state.dragScrub ?? model.progress(at: context.date))
                 }
-
-                HStack(spacing: 0) {
-                    Text(Self.timeString(elapsed))
-                    Spacer(minLength: 0)
-                    Text("-" + Self.timeString(max(0, model.now.duration - elapsed)))
-                }
-                .font(.system(size: 11, weight: .medium).monospacedDigit())
-                .foregroundStyle(Color(nsColor: .tertiaryLabelColor))
+            } else {
+                // 面板隐藏时不再跑定时器，避免宿主编排持续唤醒
+                scrubContent(fraction: state.dragScrub ?? model.progress(at: Date()))
             }
         }
         .padding(.horizontal, 16)
         .padding(.top, 10)
+    }
+
+    @ViewBuilder
+    private func scrubContent(fraction: Double) -> some View {
+        VStack(spacing: 3) {
+            ScrubBar(
+                state: state,
+                fraction: fraction,
+                enabled: model.now.hasTrack && model.now.duration > 0
+            ) { target in
+                model.seek(toFraction: target)
+            }
+
+            HStack(spacing: 0) {
+                Text(Self.timeString(fraction * model.now.duration))
+                Spacer(minLength: 0)
+                Text("-" + Self.timeString(max(0, model.now.duration - fraction * model.now.duration)))
+            }
+            .font(.system(size: 11, weight: .medium).monospacedDigit())
+            .foregroundStyle(Color(nsColor: .tertiaryLabelColor))
+        }
     }
 
     // MARK: - 控制按钮
