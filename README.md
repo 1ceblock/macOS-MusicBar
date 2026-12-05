@@ -10,7 +10,7 @@
 
 ## 下载
 
-最新版本 **v1.0.1**（Apple Silicon / macOS 14+）：[下载 MusicBar.app.zip](https://github.com/1ceblock/macOS-MusicBar/releases/download/v1.0.1/MusicBar.app.zip)。历史版本见 [Releases](https://github.com/1ceblock/macOS-MusicBar/releases)。
+最新版本 **v1.0.2**（Apple Silicon / macOS 14+）：[下载 MusicBar.app.zip](https://github.com/1ceblock/macOS-MusicBar/releases/download/v1.0.2/MusicBar.app.zip)。历史版本见 [Releases](https://github.com/1ceblock/macOS-MusicBar/releases)。
 
 ## 功能
 
@@ -88,6 +88,7 @@ open build/MusicBar.app
 
 ## 版本记录
 
+- **v1.0.2**：大幅降低空闲耗电——自适应轮询、监听 Music 播放通知即时刷新、面板隐藏时不拉封面也不跑进度定时器、脚本队列降为 utility。
 - **v1.0.1**：修复二级面板在部分 App 中无法展开；退出 Apple Music 时不再被意外重新打开；新增「在菜单栏显示音符图标」开关；状态栏元素按真实菜单栏重新垂直居中；预览截图去除元数据。
 - **v1.0.0**：首个版本，菜单栏切歌 / 播放暂停、播放器面板、全局快捷键与跟随 Music 生命周期。
 
