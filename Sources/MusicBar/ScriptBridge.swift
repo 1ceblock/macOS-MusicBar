@@ -93,6 +93,9 @@ enum Scripts {
 
     /// 一次性取回播放状态 + 曲目信息，字段用 \u{1F} 分隔。
     /// 若 Music 未运行则返回 "OFF"（不会自动启动它）。
+    ///
+    /// 注意：不要用 AppleScript 的 `round`。macOS 27 上它会失败，而 `try` 会静默吞掉，
+    /// 导致 position / volume / duration 全部变成 0（进度条和音量条都显示不出来）。
     static let state = """
     if application "Music" is not running then return "OFF"
     set US to (ASCII character 31)
@@ -103,11 +106,11 @@ enum Scripts {
         end try
         set pp to 0
         try
-            set pp to (round (player position)) as integer
+            set pp to (player position) as integer
         end try
         set vol to 0
         try
-            set vol to (round (sound volume)) as integer
+            set vol to (sound volume) as integer
         end try
         set sh to false
         try
@@ -136,7 +139,7 @@ enum Scripts {
                 set al to (album of t)
             end try
             try
-                set dur to (round (duration of t)) as integer
+                set dur to (duration of t) as integer
             end try
             try
                 set tid to (database ID of t) as integer
