@@ -20,6 +20,7 @@ struct MusicBarMain {
             exit(0)
         }
 
+
         let app = NSApplication.shared
         let delegate = AppDelegate()
         delegate.showPanelOnLaunch = CommandLine.arguments.contains("--showpanel")
@@ -117,6 +118,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// 面板显隐同步给模型与 SwiftUI：隐藏时停掉进度定时器与封面拉取。
     private func setPanelVisible(_ visible: Bool) {
         guard panelState.panelVisible != visible else { return }
+        // 面板开合时清掉拖拽残留，避免音量条/进度条停在最后一次手势值。
+        panelState.dragVolume = nil
+        panelState.draggingVolume = false
+        panelState.dragScrub = nil
         panelState.panelVisible = visible
         model.panelVisible = visible
     }

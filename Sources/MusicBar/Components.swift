@@ -20,6 +20,8 @@ final class PanelState: ObservableObject {
     @Published var hoverScrub = false
     @Published var dragVolume: Double?
     @Published var hoverVolume = false
+    /// 只有手势进行中才使用 dragVolume；否则始终显示模型里的真实音量。
+    @Published var draggingVolume = false
     @Published var hoveredControl: String?
 
     @Published var showMenuBarTitle: Bool
@@ -195,8 +197,8 @@ struct VolumeBar: View {
     var body: some View {
         GeometryReader { geo in
             let width = max(geo.size.width, 1)
-            let value = min(1, max(0, state.dragVolume ?? fraction))
-            let emphasized = state.hoverVolume || state.dragVolume != nil
+            let value = min(1, max(0, state.draggingVolume ? (state.dragVolume ?? fraction) : fraction))
+            let emphasized = state.hoverVolume || state.draggingVolume
 
             ZStack(alignment: .leading) {
                 Capsule()
@@ -214,11 +216,13 @@ struct VolumeBar: View {
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { gesture in
+                        if !state.draggingVolume { state.draggingVolume = true }
                         state.dragVolume = min(1, max(0, gesture.location.x / width))
                     }
                     .onEnded { gesture in
                         let target = min(1, max(0, gesture.location.x / width))
                         state.dragVolume = nil
+                        state.draggingVolume = false
                         onCommit(target)
                     }
             )

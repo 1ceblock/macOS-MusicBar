@@ -191,6 +191,9 @@ final class PlayerModel: ObservableObject {
         fresh.loved = parts[10] == "true"
         fresh.hasArtwork = (Int(parts[11]) ?? 0) > 0
 
+        if now.volume != fresh.volume {
+            Diagnostics.log("volume \(now.volume) -> \(fresh.volume)")
+        }
         now = fresh
         lastUpdate = Date()
 
