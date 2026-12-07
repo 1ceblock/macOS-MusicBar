@@ -4,13 +4,15 @@
 
 ![菜单栏控制条](Preview/menubar.png)
 
+
+
 ![播放器面板](Preview/panel_glass.png)
 
 纯 Swift + SwiftUI / AppKit，零第三方依赖，通过 AppleScript 与「音乐」App 通信。
 
 ## 下载
 
-最新版本 **v1.0.2**（Apple Silicon / macOS 14+）：[下载 MusicBar.app.zip](https://github.com/1ceblock/macOS-MusicBar/releases/download/v1.0.2/MusicBar.app.zip)。历史版本见 [Releases](https://github.com/1ceblock/macOS-MusicBar/releases)。
+最新版本 **v1.0.3**（Apple Silicon / macOS 14+）：[下载 MusicBar.app.zip](https://github.com/1ceblock/macOS-MusicBar/releases/download/v1.0.3/MusicBar.app.zip)。历史版本见 [Releases](https://github.com/1ceblock/macOS-MusicBar/releases)。
 
 ## 功能
 
@@ -20,10 +22,10 @@
 
 **全局快捷键**（不需要辅助功能权限，基于 Carbon Event HotKey）：
 
-| 组合 | 动作 |
-| --- | --- |
-| `⌥⌘←` | 上一首 |
-| `⌥⌘→` | 下一首 |
+| 组合    | 动作      |
+| ----- | ------- |
+| `⌥⌘←` | 上一首     |
+| `⌥⌘→` | 下一首     |
 | `⌥⌘P` | 播放 / 暂停 |
 
 只在「音乐」App 运行时注册；退出「音乐」或退出 MusicBar 会注销全部热键，不再拦截任何按键。
@@ -88,22 +90,23 @@ open build/MusicBar.app
 
 ## 版本记录
 
+- **v1.0.3**：修复 macOS 27 上播放位置、音量、时长被 AppleScript `round` 静默吞掉而全部显示 0；修复音量条拖拽结束后卡在旧值；修复主线程 `syncHotKeys` 自激循环导致的持续高耗电。
 - **v1.0.2**：大幅降低空闲耗电——自适应轮询、监听 Music 播放通知即时刷新、面板隐藏时不拉封面也不跑进度定时器、脚本队列降为 utility。
 - **v1.0.1**：修复二级面板在部分 App 中无法展开；退出 Apple Music 时不再被意外重新打开；新增「在菜单栏显示音符图标」开关；状态栏元素按真实菜单栏重新垂直居中；预览截图去除元数据。
 - **v1.0.0**：首个版本，菜单栏切歌 / 播放暂停、播放器面板、全局快捷键与跟随 Music 生命周期。
 
 ## 目录结构
 
-| 路径 | 内容 |
-| --- | --- |
-| `Sources/MusicBar/App.swift` | 应用入口、popover、事件监听、生命周期 |
-| `Sources/MusicBar/StatusBarController.swift` | 单组件菜单栏控制条与点击分发 |
-| `Sources/MusicBar/PlayerPanelView.swift` | 播放器面板与液态玻璃材质 |
-| `Sources/MusicBar/PlayerModel.swift` | 播放状态、轮询、封面缓存与重试 |
-| `Sources/MusicBar/ScriptBridge.swift` | AppleScript 脚本与执行队列 |
-| `Sources/MusicBar/HotKeyManager.swift` | Carbon 全局热键 |
-| `Sources/MusicBar/LaunchAtLogin.swift` | 登录项 |
-| `Sources/MusicBar/SelfTest.swift` / `Snapshot.swift` | 自检与预览渲染 |
-| `Scripts/gen_icon.swift` | 生成 App 图标 |
-| `build.sh` | 编译与打包 |
-| `Preview/` | 界面预览截图 |
+| 路径                                                   | 内容                     |
+| ---------------------------------------------------- | ---------------------- |
+| `Sources/MusicBar/App.swift`                         | 应用入口、popover、事件监听、生命周期 |
+| `Sources/MusicBar/StatusBarController.swift`         | 单组件菜单栏控制条与点击分发         |
+| `Sources/MusicBar/PlayerPanelView.swift`             | 播放器面板与液态玻璃材质           |
+| `Sources/MusicBar/PlayerModel.swift`                 | 播放状态、轮询、封面缓存与重试        |
+| `Sources/MusicBar/ScriptBridge.swift`                | AppleScript 脚本与执行队列    |
+| `Sources/MusicBar/HotKeyManager.swift`               | Carbon 全局热键            |
+| `Sources/MusicBar/LaunchAtLogin.swift`               | 登录项                    |
+| `Sources/MusicBar/SelfTest.swift` / `Snapshot.swift` | 自检与预览渲染                |
+| `Scripts/gen_icon.swift`                             | 生成 App 图标              |
+| `build.sh`                                           | 编译与打包                  |
+| `Preview/`                                           | 界面预览截图                 |
