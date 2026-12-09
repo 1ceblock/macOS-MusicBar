@@ -12,7 +12,7 @@
 
 ## 下载
 
-最新版本 **v1.0.3**（Apple Silicon / macOS 14+）：[下载 MusicBar.app.zip](https://github.com/1ceblock/macOS-MusicBar/releases/download/v1.0.3/MusicBar.app.zip)。历史版本见 [Releases](https://github.com/1ceblock/macOS-MusicBar/releases)。
+最新版本 **v1.0.4**（Apple Silicon / macOS 14+）：[下载 MusicBar.app.zip](https://github.com/1ceblock/macOS-MusicBar/releases/download/v1.0.4/MusicBar.app.zip)。历史版本见 [Releases](https://github.com/1ceblock/macOS-MusicBar/releases)。
 
 ## 功能
 
@@ -90,6 +90,7 @@ open build/MusicBar.app
 
 ## 版本记录
 
+- **v1.0.4**：修复退出 Apple Music 后被自动重启——停止通知不再触发刷新、Music 退出后挂起全部脚本、所有控制方法与脚本执行前均做实时进程检查。
 - **v1.0.3**：修复 macOS 27 上播放位置、音量、时长被 AppleScript `round` 静默吞掉而全部显示 0；修复音量条拖拽结束后卡在旧值；修复主线程 `syncHotKeys` 自激循环导致的持续高耗电。
 - **v1.0.2**：大幅降低空闲耗电——自适应轮询、监听 Music 播放通知即时刷新、面板隐藏时不拉封面也不跑进度定时器、脚本队列降为 utility。
 - **v1.0.1**：修复二级面板在部分 App 中无法展开；退出 Apple Music 时不再被意外重新打开；新增「在菜单栏显示音符图标」开关；状态栏元素按真实菜单栏重新垂直居中；预览截图去除元数据。
