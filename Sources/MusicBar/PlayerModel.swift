@@ -61,6 +61,10 @@ final class PlayerModel: ObservableObject {
     /// 1 秒定时器只做时间判断，真正发 AppleScript 的间隔随状态自适应。
     private var nextPollAt: Date = .distantPast
     private var playerObservers: [Any] = []
+    /// Music 退出后置为 true：任何延迟刷新都不得再发 AppleScript，否则会把刚退出的 Music 拉起。
+    private var scriptsSuspended = false
+    /// 收到 Stopped 通知后的短暂静默期，给 didTerminate 留出到达时间，避免退出竞态。
+    private var scriptsPausedUntil: Date = .distantPast
     private var inFlight = false
     private var lastArtworkKey = ""
     private var artworkCache: [String: NSImage] = [:]
@@ -86,6 +90,8 @@ final class PlayerModel: ObservableObject {
 
     func start() {
         guard timer == nil else { return }
+        scriptsSuspended = false
+        scriptsPausedUntil = .distantPast
         try? FileManager.default.createDirectory(at: cacheDirectory, withIntermediateDirectories: true)
         refresh()
         let timer = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in
@@ -104,7 +110,17 @@ final class PlayerModel: ObservableObject {
         for name in ["com.apple.Music.playerInfo", "com.apple.iTunes.playerInfo"] {
             let observer = DistributedNotificationCenter.default().addObserver(
                 forName: NSNotification.Name(name), object: nil, queue: .main
-            ) { [weak self] _ in
+            ) { [weak self] note in
+                // Music 退出时会发 Player State = Stopped。此时若立即刷新，
+                // 进程缓存可能还是 true，AppleScript 会把刚退出的 Music 重新拉起。
+                let playerState = (note.userInfo?["Player State"] as? String)?.lowercased()
+                if playerState == "stopped" {
+                    Task { @MainActor in
+                        self?.scriptsPausedUntil = Date().addingTimeInterval(2.0)
+                        Diagnostics.log("playerInfo stopped -> pause scripts 2s")
+                    }
+                    return
+                }
                 Task { @MainActor in self?.scheduleRefresh(after: 0.15) }
             }
             playerObservers.append(observer)
@@ -112,6 +128,7 @@ final class PlayerModel: ObservableObject {
     }
 
     func stop() {
+        scriptsSuspended = true
         timer?.invalidate()
         timer = nil
         for observer in playerObservers {
@@ -137,7 +154,7 @@ final class PlayerModel: ObservableObject {
     // MARK: 轮询
 
     func refresh() {
-        guard !inFlight else { return }
+        guard !scriptsSuspended, Date() >= scriptsPausedUntil, !inFlight else { return }
         // Music 退出后绝不执行任何 AppleScript：部分 AppleScript 会为发送事件而把目标 App 拉起。
         // 直接用进程检查结果清零界面，比「发脚本问它是否还在」更安全。
         guard HotKeyManager.musicIsRunning else {
