@@ -125,8 +125,9 @@ final class HotKeyManager {
 
     private func handle(_ id: UInt32) {
         guard isActive else { return }
-        // 双保险：即使系统通知有延迟，Music 不在运行也不抢按键
-        guard Self.musicIsRunning else { return }
+        // 双保险：热键是低频操作，这里用实时进程查询而不是缓存，
+        // 避免 Music 正在退出、缓存尚未刷新时把按键事件发给已退出的 App。
+        guard Self.queryMusicRunning() else { return }
 
         switch Action(rawValue: id) {
         case .previous:
@@ -148,10 +149,15 @@ final class HotKeyManager {
     /// 会触发 LaunchServices 同步 XPC，在高频调用下会持续占用主线程。
     static private(set) var musicIsRunning = false
 
-    static func refreshMusicRunning() {
-        musicIsRunning = !NSRunningApplication
+    /// 实时查询 Music 进程（低频路径用：热键、脚本真正执行前）。
+    static func queryMusicRunning() -> Bool {
+        NSRunningApplication
             .runningApplications(withBundleIdentifier: "com.apple.Music")
-            .isEmpty
+            .contains { !$0.isTerminated }
+    }
+
+    static func refreshMusicRunning() {
+        musicIsRunning = queryMusicRunning()
     }
 
     /// 供自检用：确认组合定义与签名正确

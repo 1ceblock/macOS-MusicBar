@@ -88,6 +88,13 @@ final class PlayerModel: ObservableObject {
         return now.state.isPlaying ? 3.0 : 6.0
     }
 
+    /// 真正允许发 AppleScript 的条件：未挂起、不在停止静默期、且 Music 进程实时存在。
+    private var canSendScripts: Bool {
+        !scriptsSuspended
+            && Date() >= scriptsPausedUntil
+            && HotKeyManager.queryMusicRunning()
+    }
+
     func start() {
         guard timer == nil else { return }
         scriptsSuspended = false
@@ -156,8 +163,8 @@ final class PlayerModel: ObservableObject {
     func refresh() {
         guard !scriptsSuspended, Date() >= scriptsPausedUntil, !inFlight else { return }
         // Music 退出后绝不执行任何 AppleScript：部分 AppleScript 会为发送事件而把目标 App 拉起。
-        // 直接用进程检查结果清零界面，比「发脚本问它是否还在」更安全。
-        guard HotKeyManager.musicIsRunning else {
+        // 这里用实时进程查询而不是缓存，避免退出竞态。
+        guard HotKeyManager.queryMusicRunning() else {
             if now.isRunning || artwork != nil { apply("OFF") }
             return
         }
@@ -248,6 +255,8 @@ final class PlayerModel: ObservableObject {
         guard !key.isEmpty else { return }
         // 封面只显示在面板里；面板没打开时拉取纯属浪费电量。
         guard panelVisible else { return }
+        // Music 退出窗口内不拉封面，避免 AppleScript 把 Music 拉起。
+        guard canSendScripts else { return }
         guard !artworkInFlight.contains(key) else { return }        // 去重，不丢弃新 key
         if let next = artworkNextRetry[key], Date() < next { return } // 失败退避中
         guard lastArtworkKey == key, artwork == nil else { return }
@@ -320,7 +329,7 @@ final class PlayerModel: ObservableObject {
     // MARK: 控制
 
     func togglePlayPause() {
-        guard HotKeyManager.musicIsRunning else { return }
+        guard canSendScripts else { return }
         Diagnostics.log("action playPause")
         now.state = now.state.isPlaying ? .paused : .playing
         lastUpdate = Date()
@@ -330,14 +339,14 @@ final class PlayerModel: ObservableObject {
     }
 
     func next() {
-        guard HotKeyManager.musicIsRunning else { return }
+        guard canSendScripts else { return }
         Diagnostics.log("action next")
         bridge.send(Scripts.next)
         refreshAfterTrackChange()
     }
 
     func previous() {
-        guard HotKeyManager.musicIsRunning else { return }
+        guard canSendScripts else { return }
         Diagnostics.log("action previous")
         bridge.send(Scripts.previous)
         refreshAfterTrackChange()
@@ -354,7 +363,7 @@ final class PlayerModel: ObservableObject {
     }
 
     func seek(toFraction fraction: Double) {
-        guard HotKeyManager.musicIsRunning else { return }
+        guard canSendScripts else { return }
         guard now.duration > 0 else { return }
         let target = min(max(0, fraction), 1) * now.duration
         now.position = target
@@ -364,14 +373,14 @@ final class PlayerModel: ObservableObject {
     }
 
     func toggleShuffle() {
-        guard HotKeyManager.musicIsRunning else { return }
+        guard canSendScripts else { return }
         now.shuffle.toggle()
         bridge.send(Scripts.shuffle(now.shuffle))
         scheduleRefresh(after: 0.3)
     }
 
     func cycleRepeat() {
-        guard HotKeyManager.musicIsRunning else { return }
+        guard canSendScripts else { return }
         switch now.repeatMode {
         case .off: now.repeatMode = .all
         case .all: now.repeatMode = .one
@@ -382,7 +391,7 @@ final class PlayerModel: ObservableObject {
     }
 
     func toggleLove() {
-        guard HotKeyManager.musicIsRunning else { return }
+        guard canSendScripts else { return }
         guard now.hasTrack else { return }
         now.loved.toggle()
         bridge.send(Scripts.loved(now.loved))
@@ -390,7 +399,7 @@ final class PlayerModel: ObservableObject {
     }
 
     func setVolume(_ value: Int) {
-        guard HotKeyManager.musicIsRunning else { return }
+        guard canSendScripts else { return }
         let clamped = min(100, max(0, value))
         now.volume = clamped
         bridge.send(Scripts.volume(clamped))
