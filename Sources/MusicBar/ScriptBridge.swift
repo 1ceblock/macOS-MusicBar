@@ -45,17 +45,18 @@ final class ScriptBridge {
 
     private func execute(_ source: String, label: String, completion: @escaping (String?, Int) -> Void) {
         queue.async {
-            // 最后一道防线：脚本真正执行前再确认 Music 进程存在。
-            // 排队中的脚本可能在 Music 退出后才轮到执行，AppleScript 会把目标重新拉起。
-            guard HotKeyManager.queryMusicRunning() else {
+            // Music 不在运行时一律跳过：AppleScript 的 tell 会把已退出的目标重新拉起。
+            let skip: () -> Void = {
                 Diagnostics.log("script \(label) skipped: Music not running")
                 if label == "state" || label == "artwork" {
                     completion("OFF", 0)
                 } else {
                     completion(nil, -2)
                 }
-                return
             }
+
+            // 第一道：排队中的脚本可能在 Music 退出后才轮到执行。
+            guard HotKeyManager.queryMusicRunning() else { skip(); return }
 
             let script: NSAppleScript
             if let cached = self.cache[source] {
@@ -69,6 +70,9 @@ final class ScriptBridge {
                 self.cache[source] = compiled
                 script = compiled
             }
+
+            // 第二道：编译期间 Music 可能刚好退出，执行前再确认一次。
+            guard HotKeyManager.queryMusicRunning() else { skip(); return }
 
             var errorInfo: NSDictionary?
             let result = script.executeAndReturnError(&errorInfo)
